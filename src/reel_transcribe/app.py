@@ -10,9 +10,9 @@ from typing import Callable, Protocol
 
 from .errors import (
     AudioExtractionError,
-    GeminiError,
-    GeminiProcessingError,
     MediaProcessingError,
+    TranscriptionError,
+    TranscriptionProcessingError,
 )
 from .downloader import DownloadedMedia
 from .naming import (
@@ -52,6 +52,7 @@ class AudioExtractor(Protocol):
 class Result:
     video_path: Path | None = None
     transcript_path: Path | None = None
+    detected_language: str | None = None
     image_paths: tuple[Path, ...] = ()
     caption_path: Path | None = None
 
@@ -109,28 +110,37 @@ def process_reel(
                 f"{exc} O video foi preservado em: {preserved}",
                 preserved_video=preserved,
             ) from exc
-        except GeminiError as exc:
+        except TranscriptionError as exc:
             preserved = _publish_video(
                 video,
                 available_video(output_dir, base_name("")),
             )
-            raise GeminiProcessingError(
+            raise TranscriptionProcessingError(
                 f"{exc} O video foi preservado em: {preserved}",
                 preserved_video=preserved,
             ) from exc
 
-        desired = base_name(transcription.first_sentence)
+        if transcription.is_portuguese:
+            desired = base_name(transcription.first_sentence)
+        else:
+            # Fala em outro idioma: nome neutro; a traducao fica a cargo de quem le.
+            language = transcription.detected_language or "idioma"
+            desired = base_name(f"reel-{language}")
         video_path, transcript_path = available_pair(output_dir, desired)
         _publish_pair(
             video,
-            transcription.portuguese_text,
+            transcription.text,
             video_path,
             transcript_path,
         )
 
     if progress:
         progress("Concluido.")
-    return Result(video_path=video_path, transcript_path=transcript_path)
+    return Result(
+        video_path=video_path,
+        transcript_path=transcript_path,
+        detected_language=transcription.detected_language,
+    )
 
 
 def _publish_images(

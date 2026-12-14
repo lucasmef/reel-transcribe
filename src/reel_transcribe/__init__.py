@@ -1,4 +1,3 @@
-"""CLI para transcrever Reels publicos com Gemini."""
+"""CLI para baixar Reels publicos e transcreve-los localmente com Whisper."""
 
-__version__ = "0.1.0"
-
+__version__ = "0.2.0"

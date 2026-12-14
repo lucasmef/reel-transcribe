@@ -8,11 +8,11 @@ from reel_transcribe.downloader import DownloadedMedia
 from reel_transcribe.errors import (
     AudioExtractionError,
     DownloadError,
-    GeminiError,
-    GeminiProcessingError,
     MediaProcessingError,
+    TranscriptionError,
+    TranscriptionProcessingError,
 )
-from reel_transcribe.gemini import Transcription
+from reel_transcribe.transcriber import Transcription
 
 
 class FakeDownloader:
@@ -36,7 +36,7 @@ class FakeTranscriber:
         self.error = error
 
     def transcribe(self, video_path, model, progress=None):
-        assert video_path.name == "reel-audio.mp3"
+        assert video_path.name == "reel-audio.wav"
         if self.error:
             raise self.error
         return self.result
@@ -49,16 +49,16 @@ class FakeAudioExtractor:
     def extract(self, video_path, work_dir):
         if self.error:
             raise self.error
-        path = work_dir / "reel-audio.mp3"
+        path = work_dir / "reel-audio.wav"
         path.write_bytes(b"audio")
         return path
 
 
 def test_full_flow_publishes_matching_files(tmp_path: Path):
     transcription = Transcription(
-        detected_language="portugues",
+        detected_language="pt",
         first_sentence="Esta e a primeira frase.",
-        portuguese_text="Esta e a primeira frase.\n\nTexto integral.",
+        text="Esta e a primeira frase.\n\nTexto integral.",
     )
 
     with patch("reel_transcribe.naming.date") as mocked_date:
@@ -66,7 +66,7 @@ def test_full_flow_publishes_matching_files(tmp_path: Path):
         result = process_reel(
             "https://instagram.com/reel/ABC/",
             output_dir=tmp_path,
-            model="gemini-3.5-flash",
+            model="mlx-community/whisper-large-v3-turbo",
             downloader=FakeDownloader(),
             audio_extractor=FakeAudioExtractor(),
             transcriber=FakeTranscriber(result=transcription),
@@ -78,7 +78,32 @@ def test_full_flow_publishes_matching_files(tmp_path: Path):
     assert result.transcript_path.read_text(encoding="utf-8") == (
         "Esta e a primeira frase.\n\nTexto integral.\n"
     )
+    assert result.detected_language == "pt"
     assert not list(tmp_path.glob("*.part"))
+
+
+def test_foreign_language_uses_neutral_name_with_language(tmp_path: Path):
+    transcription = Transcription(
+        detected_language="ar",
+        first_sentence="مرحبا بكم",
+        text="مرحبا بكم في القناة",
+    )
+
+    with patch("reel_transcribe.naming.date") as mocked_date:
+        mocked_date.today.return_value.isoformat.return_value = "2026-06-06"
+        result = process_reel(
+            "https://instagram.com/reel/ABC/",
+            output_dir=tmp_path,
+            model="m",
+            downloader=FakeDownloader(),
+            audio_extractor=FakeAudioExtractor(),
+            transcriber=FakeTranscriber(result=transcription),
+        )
+
+    assert result.video_path.name == "2026-06-06-reel-ar.mp4"
+    assert result.transcript_path.name == "2026-06-06-reel-ar.txt"
+    assert result.transcript_path.read_text(encoding="utf-8") == "مرحبا بكم في القناة\n"
+    assert result.detected_language == "ar"
 
 
 def test_image_post_is_published_to_imgs_without_transcription(tmp_path: Path):
@@ -165,21 +190,21 @@ def test_image_post_reuses_same_file_names_on_repeated_runs(tmp_path: Path):
     assert not list(image_output.glob("*(*).jpg"))
 
 
-def test_preserves_video_with_fallback_name_on_gemini_failure(
+def test_preserves_video_with_fallback_name_on_transcription_failure(
     tmp_path: Path, monkeypatch
 ):
     monkeypatch.setattr(
         "reel_transcribe.app.base_name",
         lambda _: "2026-06-06-reel",
     )
-    with pytest.raises(GeminiProcessingError) as caught:
+    with pytest.raises(TranscriptionProcessingError) as caught:
         process_reel(
             "https://instagram.com/reel/FAIL/",
             output_dir=tmp_path,
             model="model",
             downloader=FakeDownloader(),
             audio_extractor=FakeAudioExtractor(),
-            transcriber=FakeTranscriber(error=GeminiError("API indisponivel.")),
+            transcriber=FakeTranscriber(error=TranscriptionError("modelo indisponivel.")),
         )
 
     assert caught.value.preserved_video == tmp_path / "2026-06-06-reel.mp4"

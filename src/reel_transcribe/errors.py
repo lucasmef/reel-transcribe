@@ -19,7 +19,7 @@ class AudioExtractionError(ReelTranscribeError):
     pass
 
 
-class GeminiError(ReelTranscribeError):
+class TranscriptionError(ReelTranscribeError):
     pass
 
 
@@ -29,5 +29,5 @@ class MediaProcessingError(ReelTranscribeError):
         self.preserved_video = preserved_video
 
 
-class GeminiProcessingError(MediaProcessingError, GeminiError):
+class TranscriptionProcessingError(MediaProcessingError, TranscriptionError):
     pass
