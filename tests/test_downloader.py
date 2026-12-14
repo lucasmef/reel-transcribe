@@ -46,7 +46,7 @@ def fake_ytdlp(monkeypatch, *, extension="mp4", error=None, info=None):
 
 def test_downloads_combined_mp4_without_ffmpeg(monkeypatch, tmp_path: Path):
     captured = fake_ytdlp(monkeypatch)
-    monkeypatch.setattr("reel_transcribe.downloader.shutil.which", lambda _: None)
+    monkeypatch.setattr("reel_transcribe.downloader.find_ffmpeg", lambda: None)
 
     result = ReelDownloader().download(
         ReelUrl("https://instagram.com/reel/ABC/", "ABC"),
@@ -119,10 +119,7 @@ def test_image_download_rejects_html_disguised_as_jpeg(monkeypatch, tmp_path):
 
 def test_uses_separate_streams_when_ffmpeg_exists(monkeypatch, tmp_path: Path):
     captured = fake_ytdlp(monkeypatch)
-    monkeypatch.setattr(
-        "reel_transcribe.downloader.shutil.which",
-        lambda _: "C:/ffmpeg.exe",
-    )
+    monkeypatch.setattr("reel_transcribe.downloader.find_ffmpeg", lambda: "C:/ffmpeg.exe")
 
     ReelDownloader().download(
         ReelUrl("https://instagram.com/reel/ABC/", "ABC"),
@@ -130,11 +127,12 @@ def test_uses_separate_streams_when_ffmpeg_exists(monkeypatch, tmp_path: Path):
     )
 
     assert captured["format"].startswith("bestvideo[ext=mp4][vcodec^=avc1]+")
+    assert captured["ffmpeg_location"] == "C:/ffmpeg.exe"
 
 
 def test_rejects_non_mp4_result(monkeypatch, tmp_path: Path):
     fake_ytdlp(monkeypatch, extension="webm")
-    monkeypatch.setattr("reel_transcribe.downloader.shutil.which", lambda _: None)
+    monkeypatch.setattr("reel_transcribe.downloader.find_ffmpeg", lambda: None)
 
     with pytest.raises(DownloadError, match="ffmpeg"):
         ReelDownloader().download(
@@ -145,7 +143,7 @@ def test_rejects_non_mp4_result(monkeypatch, tmp_path: Path):
 
 def test_explains_private_reel_error(monkeypatch, tmp_path: Path):
     fake_ytdlp(monkeypatch, error="Login required: private video")
-    monkeypatch.setattr("reel_transcribe.downloader.shutil.which", lambda _: None)
+    monkeypatch.setattr("reel_transcribe.downloader.find_ffmpeg", lambda: None)
 
     with pytest.raises(DownloadError, match="links publicos"):
         ReelDownloader().download(

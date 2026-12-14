@@ -4,7 +4,7 @@ Relate vulnerabilidades pelo canal privado do GitHub:
 https://github.com/lucasmef/reel-transcribe/security/advisories/new
 
 Inclua a versao ou commit, plataforma, passos de reproducao e impacto esperado.
-Use dados de teste. Nao envie chaves de API, cookies, arquivos privados ou dados
+Use dados de teste. Nao envie cookies, arquivos privados ou dados
 de outras pessoas. Nao publique detalhes de uma vulnerabilidade exploravel em
 issues publicas antes de uma correcao.
 
@@ -12,14 +12,14 @@ issues publicas antes de uma correcao.
 
 - Esta ferramenta e uma CLI local. Nao foi projetada para receber requisicoes
   anonimas como um servico publico.
-- A chave Gemini e lida de `GEMINI_API_KEY`. Cada usuario fornece sua propria
-  chave. Nunca inclua chaves ou cookies em commits ou logs compartilhados.
+- A CLI nao usa chaves de API. Nunca inclua cookies em commits ou logs
+  compartilhados.
 - Cookies do navegador so sao lidos com `--cookies-from-browser`. Essa opcao
   usa a sessao da conta selecionada e deve ser usada apenas para conteudo que
   voce tem autorizacao para acessar.
-- A transcricao envia o audio ao Gemini. A exclusao remota e tentada ao final;
-  se falhar, o programa avisa. Evite enviar conteudo confidencial sem avaliar
-  o tratamento de dados do provedor.
+- A transcricao roda localmente com Whisper (MLX); o audio nao e enviado a
+  servicos externos. A unica conexao alem do Instagram e o download unico do
+  modelo do Hugging Face, quando ele ainda nao esta no cache.
 - O download direto de imagens aceita apenas HTTPS nas CDNs do Instagram/Meta,
   valida redirecionamentos e limita o tamanho da resposta. O ffmpeg executa sem
   shell, sem protocolos de rede na extracao e com tempo limite.
@@ -30,5 +30,5 @@ issues publicas antes de uma correcao.
 ## Verificacoes
 
 O workflow `Tests and security` executa testes, pip-audit, Bandit e Gitleaks em
-pull requests e pushes para `main`, sem chaves de API ou cookies do usuario.
+pull requests e pushes para `main`, sem cookies do usuario.
 O CodeQL e configurado separadamente nas opcoes de seguranca do GitHub.

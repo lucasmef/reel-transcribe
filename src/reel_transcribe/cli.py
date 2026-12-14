@@ -11,18 +11,20 @@ from .app import process_reel
 from .audio import FfmpegAudioExtractor
 from .downloader import ReelDownloader
 from .errors import ReelTranscribeError
-from .gemini import GeminiTranscriber
 from .naming import default_image_output_directory, default_output_directory
+from .transcriber import DEFAULT_MODEL, LocalWhisperTranscriber
 
-DEFAULT_MODEL = "gemini-3.5-flash"
+
+def default_model() -> str:
+    return os.environ.get("REEL_TRANSCRIBE_MODEL") or DEFAULT_MODEL
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="reel-transcribe",
         description=(
-            "Baixa um Reel publico com transcricao ou fotos e legenda de um post publico "
-            "do Instagram."
+            "Baixa um Reel publico e o transcreve localmente com Whisper, ou baixa "
+            "fotos e legenda de um post publico do Instagram."
         ),
     )
     parser.add_argument("url", help="URL publica de Reel ou post no Instagram")
@@ -40,11 +42,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--model",
-        default=DEFAULT_MODEL,
+        default=default_model(),
         help=(
-            f"modelo Gemini inicial (padrao: {DEFAULT_MODEL}; "
-            "fallback automatico: gemini-3.1-flash-lite)"
+            "modelo Whisper MLX: repositorio do Hugging Face ou pasta local "
+            f"(padrao: REEL_TRANSCRIBE_MODEL ou {DEFAULT_MODEL})"
         ),
+    )
+    parser.add_argument(
+        "--language",
+        help="codigo do idioma da fala, como pt ou en (padrao: deteccao automatica)",
     )
     parser.add_argument(
         "--cookies-from-browser",
@@ -70,9 +76,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             model=args.model,
             downloader=ReelDownloader(cookies_from_browser=args.cookies_from_browser),
             audio_extractor=FfmpegAudioExtractor(),
-            transcriber=_LazyGeminiTranscriber(
-                os.environ.get("GEMINI_API_KEY", "")
-            ),
+            transcriber=LocalWhisperTranscriber(language=args.language),
             progress=print,
         )
     except ReelTranscribeError as exc:
@@ -94,19 +98,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         print(f"Video: {result.video_path}")
         print(f"Transcricao: {result.transcript_path}")
+        if result.detected_language:
+            print(f"Idioma: {result.detected_language}")
     return 0
-
-
-class _LazyGeminiTranscriber:
-    def __init__(self, api_key: str) -> None:
-        self._api_key = api_key
-
-    def transcribe(self, audio_path: Path, model: str, progress=None):
-        return GeminiTranscriber(self._api_key).transcribe(
-            audio_path,
-            model,
-            progress,
-        )
 
 
 if __name__ == "__main__":

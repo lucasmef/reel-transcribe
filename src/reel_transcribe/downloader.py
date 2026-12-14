@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import shutil
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Literal
 
+from .audio import find_ffmpeg
 from .errors import DownloadError
 from .http import (
     API_DOMAINS,
@@ -74,7 +74,8 @@ class ReelDownloader:
                 if percent:
                     progress(f"Baixando Reel: {percent}")
 
-        ffmpeg_available = shutil.which("ffmpeg") is not None
+        ffmpeg = find_ffmpeg()
+        ffmpeg_available = ffmpeg is not None
         if progress and not ffmpeg_available:
             progress(
                 "ffmpeg nao encontrado; tentando baixar um MP4 ja combinado."
@@ -103,6 +104,8 @@ class ReelDownloader:
             "socket_timeout": 30,
             "max_filesize": 512 * 1024 * 1024,
         }
+        if ffmpeg is not None:
+            options["ffmpeg_location"] = ffmpeg
         if self.cookies_from_browser:
             options["cookiesfrombrowser"] = (self.cookies_from_browser, None, None, None)
 
